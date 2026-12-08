@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rakshayaa - Weather Dashboard</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+  body{background:linear-gradient(135deg,#4A6CF7,#7B61FF);min-height:100vh;padding:25px 15px;color:#222}
+  .box{max-width:700px;margin:auto;background:white;border-radius:25px;padding:25px;box-shadow:0 10px 30px rgba(0,0,0,0.2)}
+  h1{text-align:center;color:#4A6CF7}
+  p.sub{text-align:center;color:#888;margin:5px 0 20px;font-size:14px}
+  .search{display:flex;gap:10px}
+  input{flex:1;padding:13px;border:2px solid #ddd;border-radius:12px;font-size:15px;outline:none}
+  input:focus{border-color:#4A6CF7}
+  button{padding:13px 20px;background:#4A6CF7;color:white;border:none;border-radius:12px;font-weight:bold;cursor:pointer}
+  #error{background:#FFE8E8;color:#D32F2F;padding:12px;border-radius:10px;margin-top:15px;display:none;text-align:center;font-weight:600}
+  #loading{text-align:center;margin-top:20px;display:none;color:#4A6CF7;font-weight:bold}
+  .current{text-align:center;background:#F0F6FF;padding:20px;border-radius:18px;margin-top:20px;display:none}
+  .current .temp{font-size:55px;font-weight:bold;color:#4A6CF7}
+  .current .city{font-size:22px;font-weight:bold}
+  .details{display:flex;justify-content:center;gap:20px;margin-top:12px;flex-wrap:wrap;font-size:14px;color:#555}
+  .forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:20px;display:none}
+  .day{background:#F8F9FF;padding:15px;border-radius:15px;text-align:center}
+  .day b{display:block;margin-bottom:5px}
+  .day .icon{font-size:28px}
+  footer{text-align:center;color:white;margin-top:20px;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="box">
+  <h1>🌦️ Weather Dashboard</h1>
+  <p class="sub">By Rakshayaa - Live Weather with Fetch API</p>
+
+  <div class="search">
+    <input type="text" id="cityInput" placeholder="Enter city - Ex: Chennai, Madurai, London">
+    <button onclick="getWeather()">Search</button>
+  </div>
+
+  <div id="error"></div>
+  <div id="loading">Loading weather... ⏳</div>
+
+  <div class="current" id="currentBox">
+    <div class="city" id="cityName">Chennai</div>
+    <div class="temp" id="temp">--°C</div>
+    <div id="condition">--</div>
+    <div class="details">
+      <span id="humidity">💧 Humidity: --</span>
+      <span id="wind">💨 Wind: --</span>
+      <span id="feels">🌡️ Feels: --</span>
+    </div>
+  </div>
+
+  <h3 style="margin-top:20px;display:none" id="forecastTitle">5-Day Forecast</h3>
+  <div class="forecast" id="forecastBox"></div>
+</div>
+
+<footer>© 2026 Rakshayaa | Data: Open-Meteo Free API | Made with Fetch + Async/Await ❤️</footer>
+
+<script>
+  function getIcon(code){
+    if(code===0) return '☀️';
+    if(code<=3) return '⛅';
+    if(code<=48) return '🌫️';
+    if(code<=67) return '🌧️';
+    if(code<=77) return '❄️';
+    if(code<=82) return '🌧️';
+    return '⛈️';
+  }
+  function getDesc(code){
+    if(code===0) return 'Clear Sky';
+    if(code<=3) return 'Partly Cloudy';
+    if(code<=48) return 'Foggy';
+    if(code<=67) return 'Rainy';
+    if(code<=77) return 'Snowy';
+    return 'Thunderstorm';
+  }
+
+  async function getWeather(){
+    let city = document.getElementById('cityInput').value.trim();
+    let errorBox = document.getElementById('error');
+    let loading = document.getElementById('loading');
+    errorBox.style.display='none';
+
+    if(city === ''){
+      errorBox.innerText = '⚠️ Please enter a city name!';
+      errorBox.style.display='block';
+      return;
+    }
+
+    loading.style.display='block';
+    try{
+      // Step 1: City to Latitude/Longitude
+      let geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1&language=en&format=json`);
+      let geoData = await geoRes.json();
+      if(!geoData.results || geoData.results.length===0){
+        throw new Error('City not found! Try Chennai, Madurai, Delhi');
+      }
+      let place = geoData.results[0];
+
+      // Step 2: Fetch Weather
+      let weatherRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`);
+      let data = await weatherRes.json();
+
+      loading.style.display='none';
+      document.getElementById('currentBox').style.display='block';
+      document.getElementById('forecastTitle').style.display='block';
+      document.getElementById('forecastBox').style.display='grid';
+
+      document.getElementById('cityName').innerText = place.name + ', ' + place.country;
+      document.getElementById('temp').innerText = Math.round(data.current.temperature_2m) + '°C';
+      document.getElementById('condition').innerText = getIcon(data.current.weather_code) + ' ' + getDesc(data.current.weather_code);
+      document.getElementById('humidity').innerText = '💧 Humidity: ' + data.current.relative_humidity_2m + '%';
+      document.getElementById('wind').innerText = '💨 Wind: ' + data.current.wind_speed_10m + ' km/h';
+      document.getElementById('feels').innerText = '🌡️ Feels: ' + Math.round(data.current.apparent_temperature) + '°C';
+
+      let forecastHTML = '';
+      let days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      for(let i=0;i<5;i++){
+        let date = new Date(data.daily.time[i]);
+        forecastHTML += `<div class="day"><b>${days[date.getDay()]}</b><div class="icon">${getIcon(data.daily.weather_code[i])}</div><div>${Math.round(data.daily.temperature_2m_max[i])}° / ${Math.round(data.daily.temperature_2m_min[i])}°</div><small>${getDesc(data.daily.weather_code[i])}</small></div>`;
+      }
+      document.getElementById('forecastBox').innerHTML = forecastHTML;
+
+    }catch(err){
+      loading.style.display='none';
+      errorBox.innerText = '❌ ' + err.message;
+      errorBox.style.display='block';
+    }
+  }
+
+  document.getElementById('cityInput').addEventListener('keypress', function(e){
+    if(e.key==='Enter') getWeather();
+  });
+</script>
+
+</body>
+</html>
